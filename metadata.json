@@ -1,0 +1,5 @@
+{
+  "name": "WeChat Chat Insight AI",
+  "description": "Analyze WeChat group chat logs using Gemini AI to extract knowledge, summarize hot topics, and perform personalized Q&A based on uploaded JSON/JSONL data.",
+  "requestFramePermissions": []
+}
