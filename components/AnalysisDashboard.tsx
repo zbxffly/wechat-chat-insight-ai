@@ -1,10 +1,12 @@
 
 import React from 'react';
 import { AnalysisResult } from '../types';
-import { 
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, 
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar
 } from 'recharts';
+import TimeSeriesChart from './TimeSeriesChart';
+import RetrievalConfigPanel from './RetrievalConfigPanel';
 
 interface AnalysisDashboardProps {
   analysis: AnalysisResult;
@@ -53,7 +55,10 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ analysis }) => {
 
   return (
     <div className="space-y-8 pb-12 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      
+
+      {/* RAG Configuration Panel */}
+      <RetrievalConfigPanel />
+
       {/* ROI Insights Banner */}
       <div className="bg-gradient-to-r from-emerald-500 to-teal-600 p-8 rounded-3xl text-white shadow-lg">
         <div className="flex items-center gap-3 mb-4">
@@ -101,24 +106,30 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ analysis }) => {
             <span className="w-2 h-6 bg-emerald-500 rounded-full"></span>
             情感分布
           </h3>
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={sentimentData}
-                  innerRadius={60}
-                  outerRadius={80}
-                  paddingAngle={5}
-                  dataKey="value"
-                >
-                  {sentimentData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={entry.color} />
-                  ))}
-                </Pie>
-                <Tooltip />
-                <Legend verticalAlign="bottom" height={36}/>
-              </PieChart>
-            </ResponsiveContainer>
+          <div className="h-64 w-full" style={{ minHeight: '256px' }}>
+            {sentimentData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={sentimentData}
+                    innerRadius={60}
+                    outerRadius={80}
+                    paddingAngle={5}
+                    dataKey="value"
+                  >
+                    {sentimentData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                  <Legend verticalAlign="bottom" height={36}/>
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex items-center justify-center text-gray-400">
+                暂无情感数据
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -165,36 +176,43 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ analysis }) => {
             <span className="w-2 h-6 bg-indigo-500 rounded-full"></span>
             核心人物价值雷达
           </h3>
-          <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <RadarChart data={radarData[0] ? [radarData[0]] : []}>
-                <PolarGrid />
-                <PolarAngleAxis dataKey="name" tick={{ fontSize: 12 }} />
-                <PolarRadiusAxis angle={90} domain={[0, 100]} tick={false} />
-                <Radar
-                  name="价值维度"
-                  dataKey="活跃度"
-                  stroke="#6366f1"
-                  fill="#6366f1"
-                  fillOpacity={0.1}
-                />
-                <Radar
-                  name="知识价值"
-                  dataKey="知识价值"
-                  stroke="#10b981"
-                  fill="#10b981"
-                  fillOpacity={0.1}
-                />
-                <Radar
-                  name="人脉价值"
-                  dataKey="人脉价值"
-                  stroke="#f59e0b"
-                  fill="#f59e0b"
-                  fillOpacity={0.1}
-                />
-                <Tooltip />
-              </RadarChart>
-            </ResponsiveContainer>
+          <div className="h-72 w-full" style={{ minHeight: '288px' }}>
+            {radarData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <RadarChart data={radarData}>
+                  <PolarGrid />
+                  <PolarAngleAxis dataKey="name" tick={{ fontSize: 12 }} />
+                  <PolarRadiusAxis angle={90} domain={[0, 100]} tick={false} />
+                  <Radar
+                    name="活跃度"
+                    dataKey="活跃度"
+                    stroke="#6366f1"
+                    fill="#6366f1"
+                    fillOpacity={0.1}
+                  />
+                  <Radar
+                    name="知识价值"
+                    dataKey="知识价值"
+                    stroke="#10b981"
+                    fill="#10b981"
+                    fillOpacity={0.1}
+                  />
+                  <Radar
+                    name="人脉价值"
+                    dataKey="人脉价值"
+                    stroke="#f59e0b"
+                    fill="#f59e0b"
+                    fillOpacity={0.1}
+                  />
+                  <Tooltip />
+                  <Legend />
+                </RadarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex items-center justify-center text-gray-400">
+                暂无关键人物数据
+              </div>
+            )}
           </div>
           {radarData[0] && (
             <div className="text-center mt-4">
@@ -217,16 +235,52 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ analysis }) => {
             硬核知识沉淀
           </h3>
           <div className="space-y-3">
-            {analysis.knowledgePoints.slice(0, 5).map((point, i) => (
-              <div key={i} className="p-3 bg-green-50 text-green-800 rounded-xl text-sm border border-green-100 relative">
-                <div className="absolute top-2 right-2">
-                  <span className="text-xs bg-green-200 text-green-700 px-1.5 py-0.5 rounded-full font-medium">
-                    #{i + 1}
-                  </span>
-                </div>
-                <div className="pr-8">{point}</div>
-              </div>
-            ))}
+            {analysis.knowledgePoints.slice(0, 5).map((item, i) => {
+              // 处理字符串格式
+              if (typeof item === 'string') {
+                return (
+                  <div key={i} className="p-3 bg-green-50 text-green-800 rounded-xl text-sm border border-green-100 relative">
+                    <div className="absolute top-2 right-2">
+                      <span className="text-xs bg-green-200 text-green-700 px-1.5 py-0.5 rounded-full font-medium">#{i + 1}</span>
+                    </div>
+                    <div className="pr-8">{item}</div>
+                  </div>
+                );
+              }
+              // 处理 {point, value, source} 格式
+              if ('point' in item) {
+                return (
+                  <div key={i} className="p-3 bg-green-50 text-green-800 rounded-xl text-sm border border-green-100 relative">
+                    <div className="absolute top-2 right-2">
+                      <span className="text-xs bg-green-200 text-green-700 px-1.5 py-0.5 rounded-full font-medium">#{i + 1}</span>
+                    </div>
+                    <div className="pr-8">
+                      <div className="font-medium">{item.point}</div>
+                      {item.value && <div className="text-green-600 mt-1 text-xs">{item.value}</div>}
+                      {item.source && <div className="text-green-400 mt-1 text-xs italic">来源: {item.source}</div>}
+                    </div>
+                  </div>
+                );
+              }
+              // 处理 {title, content, value} 格式
+              if ('title' in item) {
+                return (
+                  <div key={i} className="p-3 bg-green-50 text-green-800 rounded-xl text-sm border border-green-100 relative">
+                    <div className="absolute top-2 right-2">
+                      <span className="text-xs bg-green-200 text-green-700 px-1.5 py-0.5 rounded-full font-medium">#{i + 1}</span>
+                    </div>
+                    <div className="pr-8">
+                      <div className="font-medium">{item.title}</div>
+                      <div className="text-green-700 mt-1">{item.content}</div>
+                      {typeof item.value === 'number' && (
+                        <div className="text-green-500 mt-1 text-xs">价值评分: {item.value}/100</div>
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+              return null;
+            })}
             {analysis.knowledgePoints.length > 5 && (
               <div className="text-xs text-gray-400 text-center py-2">
                 还有 {analysis.knowledgePoints.length - 5} 个知识点...
@@ -244,14 +298,51 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ analysis }) => {
             高价值行动项
           </h3>
           <div className="space-y-2">
-            {analysis.actionItems.map((item, i) => (
-              <div key={i} className="flex gap-3 text-sm text-gray-600 items-start p-2 hover:bg-red-50 rounded-lg transition-colors">
-                <div className="w-5 h-5 rounded-full bg-red-100 flex items-center justify-center mt-0.5 shrink-0">
-                  <span className="text-xs font-bold text-red-600">{i + 1}</span>
+            {analysis.actionItems.map((item, i) => {
+              // 处理字符串格式
+              if (typeof item === 'string') {
+                return (
+                  <div key={i} className="flex gap-3 text-sm text-gray-600 items-start p-2 hover:bg-red-50 rounded-lg transition-colors">
+                    <div className="w-5 h-5 rounded-full bg-red-100 flex items-center justify-center mt-0.5 shrink-0">
+                      <span className="text-xs font-bold text-red-600">{i + 1}</span>
+                    </div>
+                    <div className="flex-1">{item}</div>
+                  </div>
+                );
+              }
+              
+              // 获取文本和元数据（支持 action 和 task 两种字段名）
+              const actionText = 'action' in item ? item.action : 'task' in item ? item.task : '';
+              const owner = item.owner || '';
+              const priority = item.priority || '';
+              const description = 'description' in item ? item.description : '';
+              const status = 'status' in item ? item.status : '';
+              
+              return (
+                <div key={i} className="flex gap-3 text-sm text-gray-600 items-start p-2 hover:bg-red-50 rounded-lg transition-colors">
+                  <div className="w-5 h-5 rounded-full bg-red-100 flex items-center justify-center mt-0.5 shrink-0">
+                    <span className="text-xs font-bold text-red-600">{i + 1}</span>
+                  </div>
+                  <div className="flex-1">
+                    <div className="font-medium">{actionText}</div>
+                    {description && <div className="text-gray-500 text-xs mt-1">{description}</div>}
+                    <div className="flex flex-wrap gap-2 mt-1">
+                      {owner && <span className="text-xs text-blue-500">负责人: {owner}</span>}
+                      {status && <span className="text-xs text-purple-500">状态: {status}</span>}
+                      {priority && (
+                        <span className={`text-xs px-1.5 py-0.5 rounded ${
+                          priority === 'High' || priority === '高' ? 'bg-red-100 text-red-600' :
+                          priority === 'Medium' || priority === '中' ? 'bg-yellow-100 text-yellow-600' :
+                          'bg-green-100 text-green-600'
+                        }`}>
+                          {priority}
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <div className="flex-1">{item}</div>
-              </div>
-            ))}
+              );
+            })}
             {analysis.actionItems.length === 0 && (
               <p className="text-gray-400 text-sm italic text-center py-4">
                 未识别到明确的高价值行动项
@@ -278,8 +369,8 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ analysis }) => {
                  <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center text-xs font-bold text-purple-600">
                    {i + 1}
                  </div>
-                 <div className="flex-1">
-                   <div className="text-sm font-bold text-gray-700">{infl.name}</div>
+                 <div className="flex-1 min-w-0">
+                   <div className="text-sm font-bold text-gray-700 truncate">{infl.name}</div>
                    <div className="text-xs text-gray-500">综合价值: {infl.totalValue}</div>
                  </div>
                  <div className="text-xs text-purple-600 font-medium">
@@ -290,6 +381,109 @@ const AnalysisDashboard: React.FC<AnalysisDashboardProps> = ({ analysis }) => {
           </div>
         </div>
 
+      </div>
+
+      {/* 新增分析维度：时间序列和关系网络 */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* 时间序列分析 */}
+        <TimeSeriesChart 
+          data={analysis.timeSeries || []} 
+          title="聊天时间序列分析"
+          height={350}
+        />
+
+        {/* 关系网络概览 */}
+        <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
+          <h3 className="text-lg font-bold text-gray-800 mb-6 flex items-center gap-2">
+            <span className="w-2 h-6 bg-indigo-500 rounded-full"></span>
+            关系网络分析
+          </h3>
+          
+          {analysis.networkAnalysis ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="text-center p-4 bg-indigo-50 rounded-2xl">
+                  <div className="text-2xl font-bold text-indigo-600">{analysis.networkAnalysis.nodes.length}</div>
+                  <div className="text-sm text-indigo-500">节点数量</div>
+                </div>
+                <div className="text-center p-4 bg-green-50 rounded-2xl">
+                  <div className="text-2xl font-bold text-green-600">{analysis.networkAnalysis.links.length}</div>
+                  <div className="text-sm text-green-500">连接关系</div>
+                </div>
+              </div>
+              
+              <div className="space-y-3">
+                <h4 className="text-sm font-semibold text-gray-700">核心用户</h4>
+                <div className="flex flex-wrap gap-2">
+                  {analysis.networkAnalysis.centralUsers?.slice(0, 5).map((user, i) => (
+                    <span key={i} className="px-3 py-1 bg-indigo-100 text-indigo-700 rounded-full text-sm">
+                      {user}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              
+              <div className="space-y-3">
+                <h4 className="text-sm font-semibold text-gray-700">行为模式</h4>
+                <div className="space-y-2">
+                  {analysis.behaviorPatterns?.slice(0, 3).map((pattern, i) => (
+                    <div key={i} className="p-3 bg-gray-50 rounded-xl text-sm">
+                      <div className="font-medium text-gray-800">{pattern.description}</div>
+                      <div className="text-xs text-gray-500 mt-1">置信度: {Math.round(pattern.confidence * 100)}%</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="h-64 flex items-center justify-center text-gray-400">
+              暂无关系网络数据
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 统计概览 */}
+      <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100">
+        <h3 className="text-lg font-bold text-gray-800 mb-6 flex items-center gap-2">
+          <span className="w-2 h-6 bg-gray-500 rounded-full"></span>
+          数据统计概览
+        </h3>
+        
+        {analysis.statistics ? (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            <div className="text-center p-4 bg-blue-50 rounded-2xl">
+              <div className="text-xl font-bold text-blue-600">{analysis.statistics.totalMessages}</div>
+              <div className="text-xs text-blue-500">总消息数</div>
+            </div>
+            <div className="text-center p-4 bg-green-50 rounded-2xl">
+              <div className="text-xl font-bold text-green-600">{analysis.statistics.uniqueUsers}</div>
+              <div className="text-xs text-green-500">参与用户</div>
+            </div>
+            <div className="text-center p-4 bg-purple-50 rounded-2xl">
+              <div className="text-xl font-bold text-purple-600">{analysis.statistics.avgMessagesPerDay}</div>
+              <div className="text-xs text-purple-500">日均消息</div>
+            </div>
+            <div className="text-center p-4 bg-orange-50 rounded-2xl">
+              <div className="text-xl font-bold text-orange-600">
+                {analysis.statistics.peakActivityHours?.slice(0, 2).join(', ') || 'N/A'}
+              </div>
+              <div className="text-xs text-orange-500">活跃时段</div>
+            </div>
+            <div className="text-center p-4 bg-red-50 rounded-2xl">
+              <div className="text-xl font-bold text-red-600">{analysis.statistics.mostActiveDay || 'N/A'}</div>
+              <div className="text-xs text-red-500">最活跃日</div>
+            </div>
+            <div className="text-center p-4 bg-teal-50 rounded-2xl">
+              <div className="text-xl font-bold text-teal-600">
+                {Math.round((analysis.statistics.avgResponseTime || 0) / 60)}
+              </div>
+              <div className="text-xs text-teal-500">平均响应(分)</div>
+            </div>
+          </div>
+        ) : (
+          <div className="text-center text-gray-400 py-8">暂无统计数据</div>
+        )}
       </div>
     </div>
   );

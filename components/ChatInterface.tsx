@@ -1,13 +1,14 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { ChatMessage, ChatInteraction } from '../types';
-import { askChatQuestion } from '../services/geminiService';
+import { ChatMessage, ChatInteraction, AIProviderConfig } from '../types';
+import { AIService } from '../services/aiService';
 
 interface ChatInterfaceProps {
   chatData: ChatMessage[];
+  config?: AIProviderConfig | null;
 }
 
-const ChatInterface: React.FC<ChatInterfaceProps> = ({ chatData }) => {
+const ChatInterface: React.FC<ChatInterfaceProps> = ({ chatData, config }) => {
   const [messages, setMessages] = useState<ChatInteraction[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -22,17 +23,31 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ chatData }) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || isLoading) return;
+    if (!config) {
+      setMessages(prev => [...prev, { 
+        role: 'assistant', 
+        content: '请先配置AI模型后再使用问答功能。',
+        timestamp: Date.now()
+      }]);
+      return;
+    }
 
     const userMessage = input.trim();
     setInput('');
-    setMessages(prev => [...prev, { role: 'user', content: userMessage }]);
+    setMessages(prev => [...prev, { role: 'user', content: userMessage, timestamp: Date.now() }]);
     setIsLoading(true);
 
     try {
-      const answer = await askChatQuestion(chatData, userMessage, messages);
-      setMessages(prev => [...prev, { role: 'assistant', content: answer }]);
+      const aiService = new AIService(config);
+      const answer = await aiService.askChatQuestion(chatData, userMessage, messages);
+      setMessages(prev => [...prev, { role: 'assistant', content: answer, timestamp: Date.now() }]);
     } catch (error) {
-      setMessages(prev => [...prev, { role: 'assistant', content: "抱歉，由于网络或接口限制，我暂时无法回答。请重试。" }]);
+      console.error('Chat error:', error);
+      setMessages(prev => [...prev, { 
+        role: 'assistant', 
+        content: `抱歉，遇到了问题：${error instanceof Error ? error.message : '未知错误'}。请检查AI配置或稍后重试。`,
+        timestamp: Date.now()
+      }]);
     } finally {
       setIsLoading(false);
     }
@@ -47,10 +62,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ chatData }) => {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path>
             </svg>
           </div>
-          <h3 className="font-bold text-gray-800">深度问答与溯源</h3>
+          <div>
+            <h3 className="font-bold text-gray-800">深度问答与溯源</h3>
+            <p className="text-xs text-gray-500">基于 {chatData.length} 条聊天记录</p>
+          </div>
         </div>
         <span className="text-xs text-gray-400 font-medium bg-white px-3 py-1.5 rounded-full border border-gray-100">
-          智能分析模式
+          {config ? `${config.provider} • ${config.model}` : '未配置AI'}
         </span>
       </div>
 

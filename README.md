@@ -6,21 +6,47 @@
 
 ## 🎯 项目简介
 
-一个专注于**投资回报率(ROI)**的微信群聊智能分析系统，帮助用户从海量群聊记录中高效提取价值，最大化群聊参与的投入产出比。
+一个专注于**投资回报率(ROI)**的微信群聊智能分析系统，支持多种AI模型，帮助用户从海量群聊记录中高效提取价值，最大化群聊参与的投入产出比。
 
 ### 🌟 核心特色
 
+- **多AI模型支持**：支持Gemini、OpenAI、Claude、GLM、火山引擎、Minimax等主流AI服务
+- **前端配置管理**：用户可在界面中灵活配置和切换AI服务提供商
 - **ROI导向分析**：从投资回报率角度评估群聊价值
 - **硬核知识挖掘**：自动识别和沉淀技术干货、实用经验
 - **热点趋势预判**：基于讨论内容预测行业热点和商业机会
 - **人脉价值量化**：识别关键影响者和潜在合作伙伴
 - **智能优化建议**：提供具体的ROI提升行动方案
 
+### 🤖 支持的AI模型
+
+| 提供商 | 模型 | 特点 |
+|--------|------|------|
+| **Google Gemini** | Gemini 3 Flash Preview, 1.5 Pro/Flash | 强大的多模态能力，结构化输出 |
+| **OpenAI** | GPT-4o, GPT-4o Mini, GPT-4 Turbo | 业界领先的语言理解能力 |
+| **Anthropic Claude** | Claude 3.5 Sonnet/Haiku, Claude 3 Opus | 优秀的推理和分析能力 |
+| **智谱GLM** | GLM-4 Plus/Air/Flash | 中文优化，本土化支持 |
+| **火山引擎** | 豆包 Pro/Lite 系列 | 字节跳动技术，性价比高 |
+| **Minimax** | ABAB 6.5/5.5 系列 | 国产大模型，中文表现优秀 |
+| **自定义模型** | 兼容OpenAI/Anthropic格式 | 🔥 支持Coding Plan、自部署、代理服务 |
+
+### 🎯 Coding Plan 特别支持
+
+系统特别优化了对各大厂商Coding Plan的支持：
+
+- **智谱GLM Coding Plan** - 中文代码理解优秀，性价比极高
+- **火山引擎豆包 Coding Plan** - 字节跳动技术，响应速度快
+- **Minimax Coding Plan** - 国产优秀模型，代码生成准确
+- **自部署模型** - Ollama、vLLM等本地部署方案
+- **第三方代理** - OneAPI、FastGPT等代理服务
+
 ### 📊 功能模块
 
 1. **分析报告**：综合分析群聊价值和成员贡献
 2. **ROI分析**：量化投资回报率和优化建议
 3. **智能问答**：基于群聊内容的精准问答系统
+4. **AI配置**：灵活的多模型配置管理
+5. **自定义模型**：支持Coding Plan和自部署服务
 
 ## 🚀 快速开始
 
@@ -41,22 +67,69 @@
    npm install
    ```
 
-3. **配置API密钥**
-   ```bash
-   # 复制环境变量文件
-   cp .env.local.example .env.local
-   
-   # 编辑 .env.local，设置你的 Gemini API Key
-   GEMINI_API_KEY=your_gemini_api_key_here
-   ```
-
-4. **启动开发服务器**
+3. **启动开发服务器**
    ```bash
    npm run dev
    ```
 
-5. **访问应用**
-   打开浏览器访问 `http://localhost:5173`
+4. **访问应用**
+   打开浏览器访问 `http://localhost:3000`
+
+5. **配置AI模型**
+   - 点击右上角"配置AI"按钮
+   - 选择您偏好的AI服务提供商
+   - 输入对应的API密钥
+   - 选择合适的模型和参数
+
+## 🔧 AI模型配置指南
+
+### 获取API密钥
+
+#### Google Gemini
+1. 访问 [Google AI Studio](https://ai.google.dev/)
+2. 创建项目并生成API密钥
+3. 推荐模型：`gemini-3-flash-preview`
+
+#### OpenAI
+1. 访问 [OpenAI Platform](https://platform.openai.com/api-keys)
+2. 创建API密钥
+3. 推荐模型：`gpt-4o` 或 `gpt-4o-mini`
+
+#### Anthropic Claude
+1. 访问 [Anthropic Console](https://console.anthropic.com/)
+2. 创建API密钥
+3. 推荐模型：`claude-3-5-sonnet-20241022`
+
+#### 智谱GLM
+1. 访问 [智谱AI开放平台](https://open.bigmodel.cn/)
+2. 注册并获取API密钥
+3. 推荐模型：`glm-4-plus` 或 `glm-4-flash`
+
+#### 火山引擎
+1. 访问 [火山引擎控制台](https://console.volcengine.com/ark)
+2. 创建推理接入点
+3. 获取API密钥和接入点URL
+4. 推荐模型：`doubao-pro-32k`
+
+#### Minimax
+1. 访问 [Minimax开放平台](https://api.minimax.chat/)
+2. 注册并获取API密钥
+3. 推荐模型：`abab6.5s-chat`
+
+#### 自定义模型 (Coding Plan)
+1. **智谱GLM Coding Plan**：访问 [智谱AI](https://open.bigmodel.cn/)
+2. **豆包 Coding Plan**：访问 [火山引擎](https://console.volcengine.com/ark)
+3. **Minimax Coding Plan**：访问 [Minimax](https://api.minimax.chat/)
+4. **自部署服务**：配置本地Ollama、vLLM等
+5. **第三方代理**：OneAPI、FastGPT等服务
+
+详细配置说明请参考 [自定义模型指南](./CUSTOM_MODELS_GUIDE.md)
+
+### 配置参数说明
+
+- **Temperature (0-2)**：控制输出随机性，建议0.7
+- **Max Tokens**：限制输出长度，建议4000-8000
+- **Base URL**：自定义API端点（部分服务商需要）
 
 ## 📈 ROI分析维度
 
@@ -79,9 +152,10 @@
 
 - **前端框架**：React 19 + TypeScript
 - **UI组件**：Tailwind CSS + Recharts
-- **AI服务**：Google Gemini API
+- **AI服务**：统一的多模型适配层
 - **构建工具**：Vite
 - **数据处理**：本地化处理，保护隐私
+- **配置管理**：LocalStorage持久化
 
 ## 📝 使用指南
 
@@ -112,8 +186,29 @@
 ## 🔒 隐私保护
 
 - 所有数据仅在浏览器本地处理
+- AI配置信息本地存储
 - 不会上传或存储用户数据
 - 符合数据隐私保护要求
+
+## 📦 生产构建
+
+```bash
+# 构建应用
+npm run build
+
+# 预览构建结果
+npm run preview
+```
+
+## ☁️ 部署指南
+
+详细部署说明请参考 [部署指南](./DEPLOYMENT.md)
+
+支持部署到：
+- Vercel
+- Netlify
+- GitHub Pages
+- 任何静态网站托管平台
 
 ## 🤝 贡献指南
 
@@ -131,10 +226,15 @@
 
 ## 🙏 致谢
 
-- [Google Gemini](https://ai.google.dev/) - 提供强大的AI分析能力
+- [Google Gemini](https://ai.google.dev/) - 强大的AI分析能力
+- [OpenAI](https://openai.com/) - 业界领先的语言模型
+- [Anthropic](https://anthropic.com/) - 优秀的AI助手
+- [智谱AI](https://zhipuai.cn/) - 中文优化的大模型
+- [火山引擎](https://volcengine.com/) - 高性价比的AI服务
+- [Minimax](https://minimax.chat/) - 国产优秀大模型
 - [Recharts](https://recharts.org/) - 优秀的React图表库
 - [Tailwind CSS](https://tailwindcss.com/) - 现代化的CSS框架
 
 ---
 
-**让每一次群聊参与都产生最大价值！** 🚀
+**让每一次群聊参与都产生最大价值！支持多种AI模型，灵活配置，隐私安全！** 🚀

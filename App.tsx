@@ -1,27 +1,58 @@
 
-import React, { useState } from 'react';
-import { ChatMessage, AnalysisResult } from './types';
+import React, { useState, useEffect } from 'react';
+import { ChatMessage, AnalysisResult, AIProviderConfig } from './types';
+import { AIService } from './services/aiService';
 import FileUpload from './components/FileUpload';
 import AnalysisDashboard from './components/AnalysisDashboard';
 import ChatInterface from './components/ChatInterface';
+import AIConfigModal from './components/AIConfigModal';
 import ROIAnalyzer from './components/ROIAnalyzer';
-import { analyzeChatHistory } from './services/geminiService';
+
+const STORAGE_KEY = 'ai_config';
 
 const App: React.FC = () => {
   const [chatData, setChatData] = useState<ChatMessage[] | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'dashboard' | 'roi' | 'chat'>('dashboard');
+  const [showConfigModal, setShowConfigModal] = useState(false);
+  const [config, setConfig] = useState<AIProviderConfig | null>(null);
+
+  // 从本地存储加载配置
+  useEffect(() => {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      try {
+        setConfig(JSON.parse(saved));
+      } catch (e) {
+        console.error('加载配置失败:', e);
+      }
+    }
+  }, []);
+
+  const isConfigured = !!config?.apiKey;
+
+  const handleConfigSave = (newConfig: AIProviderConfig) => {
+    setConfig(newConfig);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(newConfig));
+  };
 
   const handleDataLoaded = async (messages: ChatMessage[]) => {
+    if (!config) {
+      alert('请先配置AI模型');
+      setShowConfigModal(true);
+      return;
+    }
+
     setIsLoading(true);
     setChatData(messages);
     try {
-      const result = await analyzeChatHistory(messages);
+      const aiService = new AIService(config);
+      const result = await aiService.analyzeChatHistory(messages);
       setAnalysis(result);
     } catch (error) {
       console.error("分析失败:", error);
-      alert("AI 分析遇到点问题，请检查网络或稍后重试。");
+      alert(`AI 分析失败: ${error instanceof Error ? error.message : '未知错误'}`);
     } finally {
       setIsLoading(false);
     }
@@ -49,17 +80,29 @@ const App: React.FC = () => {
             </h1>
           </div>
           
-          {chatData && (
+          <div className="flex items-center gap-4">
             <button 
-              onClick={reset}
-              className="text-sm font-medium text-gray-400 hover:text-red-500 transition-colors flex items-center gap-1"
+              onClick={() => setShowConfigModal(true)}
+              className="text-sm font-medium text-green-600 hover:text-green-700 transition-colors flex items-center gap-1"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
               </svg>
-              上传新日志
+              配置AI
             </button>
-          )}
+            {chatData && (
+              <button 
+                onClick={reset}
+                className="text-sm font-medium text-gray-400 hover:text-red-500 transition-colors flex items-center gap-1"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>
+                </svg>
+                上传新日志
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -74,6 +117,24 @@ const App: React.FC = () => {
                 上传微信群聊记录，AI将从ROI角度深度分析硬核知识、热点趋势和人脉价值，助您高效获取群聊投资回报。
               </p>
             </div>
+
+            {/* AI配置状态提示 */}
+            {!isConfigured && (
+              <div className="mb-8 p-4 bg-amber-50 border border-amber-200 rounded-2xl">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 bg-amber-100 rounded-full flex items-center justify-center">
+                    <svg className="w-4 h-4 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z"></path>
+                    </svg>
+                  </div>
+                  <div>
+                    <h4 className="font-semibold text-amber-800">需要配置AI模型</h4>
+                    <p className="text-sm text-amber-700">请先点击右上角"配置AI"按钮设置您的AI服务提供商</p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <FileUpload onDataLoaded={handleDataLoaded} isLoading={isLoading} />
             
             <div className="mt-16 grid grid-cols-1 md:grid-cols-3 gap-8 text-center md:text-left">
@@ -151,7 +212,7 @@ const App: React.FC = () => {
                   <ROIAnalyzer analysis={analysis} />
                 )}
                 {activeTab === 'chat' && (
-                  <ChatInterface chatData={chatData} />
+                  <ChatInterface chatData={chatData} config={config} />
                 )}
               </div>
             )}
@@ -159,9 +220,17 @@ const App: React.FC = () => {
         )}
       </main>
       
+      {/* AI配置模态框 */}
+      <AIConfigModal
+        isOpen={showConfigModal}
+        onClose={() => setShowConfigModal(false)}
+        onSave={handleConfigSave}
+        currentConfig={config}
+      />
+      
       {/* 页脚 */}
       <footer className="fixed bottom-0 left-0 right-0 py-4 bg-white/50 backdrop-blur-sm text-center text-xs text-gray-400">
-        由 Gemini AI 驱动 • 隐私声明：所有文件仅在浏览器本地解析
+        支持多种AI模型 • 隐私声明：所有文件仅在浏览器本地解析
       </footer>
     </div>
   );

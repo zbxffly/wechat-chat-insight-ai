@@ -11,39 +11,142 @@ const FileUpload: React.FC<FileUploadProps> = ({ onDataLoaded, isLoading }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // 支持的格式列表
+  const SUPPORTED_FORMATS = [
+    'json', 'jsonl', 'txt', 'log', 'csv', 'xml'
+  ];
+
+  // 增强的消息字段识别
   const normalizeMessages = (raw: any[]): ChatMessage[] => {
-    return raw.map(msg => {
-      const sender = msg.sender || msg.from || msg.talker || msg.nickname || msg.NickName || msg.Sender || msg.name || '系统消息/未知';
-      const content = msg.content || msg.msg || msg.message || msg.strContent || msg.StrContent || msg.Text || msg.body || '';
-      const time = msg.time || msg.timestamp || msg.datetime || msg.CreateTime || msg.create_time || '';
+    return raw.map((msg, index) => {
+      // 发送者字段识别
+      const sender = msg.sender || msg.from || msg.talker || msg.nickname || 
+                    msg.NickName || msg.Sender || msg.name || msg.userName ||
+                    msg.username || msg.User || msg.user || '未知用户';
+      
+      // 内容字段识别
+      const content = msg.content || msg.msg || msg.message || msg.strContent || 
+                     msg.StrContent || msg.Text || msg.body || msg.text || 
+                     msg.Message || msg.Msg || msg.data || '';
+      
+      // 时间字段识别和格式化
+      const time = msg.time || msg.timestamp || msg.datetime || msg.CreateTime || 
+                  msg.create_time || msg.date || msg.Date || msg.Time || 
+                  msg.createTime || msg.sendTime || '';
+      
+      // 尝试解析时间戳
+      let timestamp: number | undefined;
+      if (time) {
+        if (typeof time === 'number') {
+          timestamp = time;
+        } else if (typeof time === 'string') {
+          const date = new Date(time);
+          if (!isNaN(date.getTime())) {
+            timestamp = date.getTime();
+          }
+        }
+      }
+      
+      // 消息类型识别
+      let messageType: ChatMessage['messageType'] = 'text';
+      if (content.includes('http') || content.includes('www.') || content.includes('.com')) {
+        messageType = 'link';
+      } else if (msg.type === 'image' || msg.msgType === 'image' || content.includes('[图片]')) {
+        messageType = 'image';
+      } else if (msg.type === 'file' || msg.msgType === 'file') {
+        messageType = 'file';
+      } else if (msg.type === 'voice' || msg.msgType === 'voice') {
+        messageType = 'voice';
+      }
       
       return {
-        sender: String(sender),
-        content: String(content),
-        time: String(time)
+        sender: String(sender).trim(),
+        content: String(content).trim(),
+        time: String(time),
+        timestamp,
+        messageType
       };
     }).filter(m => m.content && m.content.trim().length > 0);
   };
 
+  // 增强的消息数组查找逻辑
   const findMessageArray = (obj: any): any[] | null => {
     if (Array.isArray(obj)) return obj;
     if (typeof obj !== 'object' || obj === null) return null;
     
-    const commonKeys = ['messages', 'data', 'list', 'msgs', 'chat_history', 'record', 'records'];
-    for (const key of commonKeys) {
+    // 常见消息数组键名
+    const messageKeys = ['messages', 'data', 'list', 'msgs', 'chat_history', 'record', 'records', 'chat', 'history', 'logs', 'items'];
+    for (const key of messageKeys) {
       if (Array.isArray(obj[key])) return obj[key];
     }
     
+    // 深度搜索数组类型的值
     for (const key in obj) {
-      if (Array.isArray(obj[key])) return obj[key];
+      if (Array.isArray(obj[key])) {
+        // 检查数组中的第一个元素是否包含消息字段
+        const firstItem = obj[key][0];
+        if (firstItem && typeof firstItem === 'object') {
+          if (firstItem.sender || firstItem.content || firstItem.msg || firstItem.message) {
+            return obj[key];
+          }
+        }
+      }
     }
     
     return null;
   };
 
+  // 支持多种格式的解析器
+  const parseFileContent = (text: string, fileName: string): any[] => {
+    const ext = fileName.toLowerCase().split('.').pop();
+    
+    try {
+      switch (ext) {
+        case 'json':
+          return JSON.parse(text);
+        
+        case 'jsonl':
+          return text.split('\n')
+            .filter(line => line.trim())
+            .map((line, index) => {
+              try {
+                return JSON.parse(line);
+              } catch (e) {
+                console.warn(`跳过第 ${index + 1} 行无效的JSONL格式: ${line}`);
+                return null;
+              }
+            })
+            .filter(item => item !== null);
+        
+        case 'txt':
+        case 'log':
+          return text.split('\n')
+            .filter(line => line.trim())
+            .map((line, index) => ({
+              sender: '系统',
+              content: line,
+              time: new Date().toISOString(),
+              timestamp: Date.now()
+            }));
+        
+        default:
+          throw new Error(`不支持的文件格式: .${ext}`);
+      }
+    } catch (error) {
+      throw new Error(`文件解析失败: ${error instanceof Error ? error.message : '未知错误'}`);
+    }
+  };
+
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+
+    // 检查文件格式
+    const ext = file.name.toLowerCase().split('.').pop();
+    if (!ext || !SUPPORTED_FORMATS.includes(ext)) {
+      setError(`不支持的文件格式: .${ext}。支持格式: ${SUPPORTED_FORMATS.join(', ')}`);
+      return;
+    }
 
     const MAX_SIZE = 100 * 1024 * 1024;
     if (file.size > MAX_SIZE) {
@@ -53,43 +156,59 @@ const FileUpload: React.FC<FileUploadProps> = ({ onDataLoaded, isLoading }) => {
 
     setError(null);
     const reader = new FileReader();
+    
     reader.onload = async (e) => {
       try {
         const text = e.target?.result as string;
-        let rawData: any[] = [];
-
-        if (file.name.toLowerCase().endsWith('.jsonl')) {
-          rawData = text.split('\n')
-            .filter(line => line.trim())
-            .map((line, index) => {
-              try {
-                return JSON.parse(line);
-              } catch (e) {
-                return null;
-              }
-            })
-            .filter(item => item !== null);
-        } else {
-          const json = JSON.parse(text);
-          const extracted = findMessageArray(json);
-          if (!extracted) {
-            throw new Error('未在 JSON 中找到消息数组。请检查导出的文件结构。');
-          }
-          rawData = extracted;
-        }
-
-        const normalized = normalizeMessages(rawData);
         
-        if (normalized.length > 0) {
-          onDataLoaded(normalized);
-        } else {
-          setError('未识别到有效消息。请确保 JSON 包含发送者和内容字段。');
+        if (!text || text.trim().length === 0) {
+          throw new Error('文件内容为空');
         }
+
+        // 使用新的解析器
+        const rawData = parseFileContent(text, file.name);
+        
+        // 对于JSON格式，需要查找消息数组
+        let extractedData = rawData;
+        if (ext === 'json') {
+          const extracted = findMessageArray(rawData);
+          if (!extracted) {
+            throw new Error('未在JSON中找到消息数组。请检查文件结构。');
+          }
+          extractedData = extracted;
+        }
+
+        // 标准化消息数据
+        const normalized = normalizeMessages(extractedData);
+        
+        if (normalized.length === 0) {
+          setError('未识别到有效消息。请确保文件包含正确的消息格式。');
+          return;
+        }
+
+        // 统计信息
+        const uniqueUsers = new Set(normalized.map(m => m.sender)).size;
+        const messageTypes = normalized.reduce((acc, m) => {
+          acc[m.messageType || 'text'] = (acc[m.messageType || 'text'] || 0) + 1;
+          return acc;
+        }, {} as Record<string, number>);
+
+        console.log(`解析成功: ${normalized.length} 条消息, ${uniqueUsers} 个用户`);
+        console.log('消息类型分布:', messageTypes);
+        
+        onDataLoaded(normalized);
+        
       } catch (err: any) {
+        console.error('文件解析错误:', err);
         setError(err.message || '文件解析失败，请检查格式是否正确。');
       }
     };
-    reader.readAsText(file);
+
+    reader.onerror = () => {
+      setError('文件读取失败，请重试或检查文件是否损坏。');
+    };
+
+    reader.readAsText(file, 'UTF-8');
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -102,8 +221,8 @@ const FileUpload: React.FC<FileUploadProps> = ({ onDataLoaded, isLoading }) => {
       </div>
       <h3 className="text-xl font-bold text-gray-800 mb-2">上传聊天历史</h3>
       <p className="text-sm text-gray-400 mb-6 text-center max-w-sm">
-        支持 JSON 或 JSONL 格式 (最大 100MB) <br/>
-        系统将自动识别发送人、内容及时间字段。
+        支持 {SUPPORTED_FORMATS.map(ext => `.${ext}`).join(', ')} 格式 (最大 100MB) <br/>
+        系统将自动识别发送人、内容、时间及消息类型。
       </p>
       
       <button
