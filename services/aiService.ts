@@ -233,7 +233,19 @@ ${chatContext}`;
     }
 
     try {
-      return JSON.parse(content) as AnalysisResult;
+      // 清理可能的 markdown 代码块标记
+      let cleanContent = content.trim();
+      if (cleanContent.startsWith('```json')) {
+        cleanContent = cleanContent.slice(7);
+      } else if (cleanContent.startsWith('```')) {
+        cleanContent = cleanContent.slice(3);
+      }
+      if (cleanContent.endsWith('```')) {
+        cleanContent = cleanContent.slice(0, -3);
+      }
+      cleanContent = cleanContent.trim();
+      
+      return JSON.parse(cleanContent) as AnalysisResult;
     } catch (e) {
       console.error("解析响应失败:", content);
       throw new Error("AI 返回了无效的数据格式。");
@@ -284,7 +296,19 @@ ${chatContext}`;
     }
 
     try {
-      return JSON.parse(content) as AnalysisResult;
+      // 清理可能的 markdown 代码块标记
+      let cleanContent = content.trim();
+      if (cleanContent.startsWith('```json')) {
+        cleanContent = cleanContent.slice(7);
+      } else if (cleanContent.startsWith('```')) {
+        cleanContent = cleanContent.slice(3);
+      }
+      if (cleanContent.endsWith('```')) {
+        cleanContent = cleanContent.slice(0, -3);
+      }
+      cleanContent = cleanContent.trim();
+      
+      return JSON.parse(cleanContent) as AnalysisResult;
     } catch (e) {
       console.error("解析响应失败:", content);
       throw new Error("AI 返回了无效的数据格式。");
