@@ -2,11 +2,18 @@
 
 <div align="center">
 <img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+
+[![Electron](https://img.shields.io/badge/Electron-桌面应用-blue)](https://electronjs.org/)
+[![React](https://img.shields.io/badge/React-19-black)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue)](https://www.typescriptlang.org/)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 </div>
 
 ## 🎯 项目简介
 
 一个专注于**投资回报率(ROI)**的微信群聊智能分析系统，支持多种AI模型，帮助用户从海量群聊记录中高效提取价值，最大化群聊参与的投入产出比。
+
+**🖥️ 现已支持桌面应用！** 下载桌面版本获得更流畅的体验和原生功能支持。
 
 ### 🌟 核心特色
 
@@ -47,6 +54,7 @@
 3. **智能问答**：基于群聊内容的精准问答系统
 4. **AI配置**：灵活的多模型配置管理
 5. **自定义模型**：支持Coding Plan和自部署服务
+6. **桌面应用**：原生体验，支持 Windows/macOS/Linux
 
 ## 🚀 快速开始
 
@@ -58,7 +66,7 @@
 
 1. **克隆项目**
    ```bash
-   git clone [repository-url]
+   git clone https://github.com/zbxffly/wechat-chat-insight-ai.git
    cd wechat-chat-insight-ai
    ```
 
@@ -66,6 +74,8 @@
    ```bash
    npm install
    ```
+
+### Web 版本
 
 3. **启动开发服务器**
    ```bash
@@ -75,11 +85,46 @@
 4. **访问应用**
    打开浏览器访问 `http://localhost:3000`
 
-5. **配置AI模型**
-   - 点击右上角"配置AI"按钮
-   - 选择您偏好的AI服务提供商
-   - 输入对应的API密钥
-   - 选择合适的模型和参数
+### 🖥️ Electron 桌面应用
+
+本项目支持作为桌面应用运行，提供更好的用户体验和原生文件对话框支持。
+
+#### 启动桌面应用
+
+```bash
+# 启动 Electron 开发模式（支持热重载）
+npm run electron:dev
+```
+
+#### 构建桌面应用
+
+```bash
+# 构建 Electron 应用
+npm run electron:build
+
+# 打包当前平台
+npm run dist           # Windows: .exe, macOS: .dmg, Linux: .AppImage
+npm run dist:win       # 仅 Windows
+npm run dist:mac       # 仅 macOS
+npm run dist:linux     # 仅 Linux
+```
+
+#### 桌面应用特性
+
+- ✅ **原生文件对话框** - 使用操作系统原生文件选择器
+- ✅ **配置持久化** - 配置保存到用户数据目录，跨会话保留
+- ✅ **无 CORS 限制** - AI API 调用更顺畅
+- ✅ **系统集成** - 支持桌面快捷方式和任务栏集成
+- ✅ **跨平台支持** - Windows、macOS、Linux
+
+详细文档请查看 [ELECTRON.md](ELECTRON.md)
+
+### 配置AI模型
+
+- 点击右上角"配置AI"按钮
+- 选择您偏好的AI服务提供商
+- 输入对应的API密钥
+- 选择合适的模型和参数
 
 ## 🔧 AI模型配置指南
 
@@ -150,12 +195,20 @@
 
 ## 🛠️ 技术架构
 
+### Web 技术栈
 - **前端框架**：React 19 + TypeScript
 - **UI组件**：Tailwind CSS + Recharts
 - **AI服务**：统一的多模型适配层
 - **构建工具**：Vite
 - **数据处理**：本地化处理，保护隐私
 - **配置管理**：LocalStorage持久化
+
+### 桌面应用技术栈
+- **Electron** - 跨平台桌面应用框架
+- **electron-vite** - 快速构建工具
+- **electron-builder** - 应用打包和分发
+- **IPC 通信** - 主进程与渲染进程安全通信
+- **原生对话框** - 文件选择和保存对话框
 
 ## 📝 使用指南
 
@@ -185,12 +238,21 @@
 
 ## 🔒 隐私保护
 
+### Web 版本
 - 所有数据仅在浏览器本地处理
-- AI配置信息本地存储
+- AI配置信息存储在 LocalStorage
 - 不会上传或存储用户数据
 - 符合数据隐私保护要求
 
+### 桌面应用
+- 所有数据在本地客户端处理
+- AI配置存储在用户数据目录
+- 支持原生文件对话框，更安全的文件操作
+- 无网络追踪或数据收集
+
 ## 📦 生产构建
+
+### Web 版本
 
 ```bash
 # 构建应用
@@ -199,6 +261,21 @@ npm run build
 # 预览构建结果
 npm run preview
 ```
+
+### 桌面应用
+
+```bash
+# 构建 Electron 应用
+npm run electron:build
+
+# 打包分发（当前平台）
+npm run dist
+npm run dist:win      # Windows 安装包
+npm run dist:mac      # macOS 磁盘映像
+npm run dist:linux    # Linux AppImage
+```
+
+构建产物位于 `release/` 目录。
 
 ## ☁️ 部署指南
 
