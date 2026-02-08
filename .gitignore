@@ -28,3 +28,13 @@ electron/resources/icon.*
 *.njsproj
 *.sln
 *.sw?
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Temporary files
+nul
+
+# Temporary build/test directories
+temp_asar_check/
+temp*/

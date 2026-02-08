@@ -109,6 +109,18 @@ npm run dist:mac       # 仅 macOS
 npm run dist:linux     # 仅 Linux
 ```
 
+> **⚠️ Windows 构建注意事项**:
+>
+> 在 Windows 上构建可能遇到符号链接权限问题。解决方案：
+> 1. **以管理员身份运行**命令行或 PowerShell
+> 2. **启用开发者模式**：设置 > 更新和安全 > 开发者模式
+> 3. **使用辅助脚本**：`scripts\build-windows.bat`（包含自动检测和错误处理）
+> 4. **检查输出目录**：即使报错，`release\win-unpacked\` 通常包含可用的 `.exe` 文件
+>
+> 构建成功后，可执行文件位于：
+> - `release\win-unpacked\群聊洞察专家.exe` （免安装版）
+> - `release\群聊洞察专家-Setup-1.0.0.exe` （安装程序）
+
 #### 桌面应用特性
 
 - ✅ **原生文件对话框** - 使用操作系统原生文件选择器
