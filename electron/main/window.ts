@@ -10,7 +10,7 @@ export function createWindow() {
     title: '群聊洞察专家',
     icon: join(__dirname, '../../resources/icon.png'),
     webPreferences: {
-      preload: join(__dirname, '../preload/index.mjs'),
+      preload: join(__dirname, '../preload/index.cjs'),
       nodeIntegration: false,
       contextIsolation: true,
       webSecurity: true
@@ -29,6 +29,14 @@ export function createWindow() {
     win.webContents.openDevTools()
   } else {
     win.loadFile(join(__dirname, '../renderer/index.html'))
+
+    // === 新增：打包后通过 F12 打开 DevTools ===
+    console.log('[Main] 生产环境：按 F12 或 Ctrl+Shift+I 打开开发者工具')
+    win.webContents.on('before-input-event', (event, input) => {
+      if (input.key === 'F12' || (input.control && input.shift && input.key === 'I')) {
+        win?.webContents.toggleDevTools()
+      }
+    })
   }
 
   return win

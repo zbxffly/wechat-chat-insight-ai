@@ -19,7 +19,8 @@ export default defineConfig({
     }
   },
   preload: {
-    plugins: [externalizeDepsPlugin()],
+    // Don't externalize deps for preload - they need to be bundled
+    // plugins: [externalizeDepsPlugin()],
     resolve: {
       alias: {
         '@': resolve(__dirname, '.')
@@ -29,6 +30,9 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'electron/preload/index.ts')
+        },
+        output: {
+          format: 'cjs' // Output CommonJS for preload compatibility
         }
       }
     }

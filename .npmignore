@@ -1,0 +1,20 @@
+# Include only what's needed for Electron
+!out/**
+out/**/*
+package.json
+
+# Exclude everything else
+node_modules
+src
+electron
+public
+scripts
+*.md
+.gitignore
+.eslintrc*
+.prettierrc*
+.tsconfig*
+.vite*
+tailwind.config.js
+postcss.config.js
+.npmrc

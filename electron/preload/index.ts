@@ -22,9 +22,13 @@ if (process.contextIsolated) {
   try {
     contextBridge.exposeInMainWorld('electron', electronAPI)
     contextBridge.exposeInMainWorld('api', api)
+    console.log('[Preload] ✓ API 已成功暴露到 window.api')
+    console.log('[Preload] window.api 类型:', typeof api)
+    console.log('[Preload] openFile 方法:', typeof api.openFile)
   } catch (error) {
-    console.error(error)
+    console.error('[Preload] ✗ API 暴露失败:', error)
   }
 } else {
+  console.error('[Preload] ✗ contextIsolation 未启用')
   throw new Error('contextIsolation is not enabled in the BrowserWindow')
 }

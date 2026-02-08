@@ -123,7 +123,7 @@ ${chatContext}`;
 
   private async analyzeWithGemini(prompt: string): Promise<AnalysisResult> {
     const ai = new GoogleGenAI({ apiKey: this.config.apiKey });
-    
+
     const response = await ai.models.generateContent({
       model: this.config.model,
       contents: prompt,
@@ -182,7 +182,8 @@ ${chatContext}`;
     });
 
     try {
-      return JSON.parse(response.text || "{}") as AnalysisResult;
+      const parsed = JSON.parse(response.text || "{}");
+      return this.normalizeAnalysisResult(parsed);
     } catch (e) {
       console.error("解析 Gemini 响应失败:", response.text);
       throw new Error("AI 返回了无效的数据格式。");
@@ -191,7 +192,7 @@ ${chatContext}`;
 
   private async analyzeWithOpenAICompatible(prompt: string): Promise<AnalysisResult> {
     const baseUrl = this.config.baseUrl || this.getDefaultBaseUrl();
-    
+
     // 构建请求头
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -202,7 +203,7 @@ ${chatContext}`;
     if (this.config.headers) {
       Object.assign(headers, this.config.headers);
     }
-    
+
     const response = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       headers,
@@ -244,8 +245,9 @@ ${chatContext}`;
         cleanContent = cleanContent.slice(0, -3);
       }
       cleanContent = cleanContent.trim();
-      
-      return JSON.parse(cleanContent) as AnalysisResult;
+
+      const parsed = JSON.parse(cleanContent);
+      return this.normalizeAnalysisResult(parsed);
     } catch (e) {
       console.error("解析响应失败:", content);
       throw new Error("AI 返回了无效的数据格式。");
@@ -307,8 +309,9 @@ ${chatContext}`;
         cleanContent = cleanContent.slice(0, -3);
       }
       cleanContent = cleanContent.trim();
-      
-      return JSON.parse(cleanContent) as AnalysisResult;
+
+      const parsed = JSON.parse(cleanContent);
+      return this.normalizeAnalysisResult(parsed);
     } catch (e) {
       console.error("解析响应失败:", content);
       throw new Error("AI 返回了无效的数据格式。");
@@ -424,5 +427,139 @@ ${chatContext}`;
       default:
         return '';
     }
+  }
+
+  private normalizeAnalysisResult(data: any): AnalysisResult {
+    // Handle ROI insights that might be returned as an object with Chinese keys
+    let roiInsights = '';
+    if (typeof data.roiInsights === 'string') {
+      roiInsights = data.roiInsights;
+    } else if (typeof data.roiInsights === 'object' && data.roiInsights !== null) {
+      // Extract content from Chinese keys or any keys in the object
+      const insights = [];
+      const processValue = (val: any): string => {
+        if (typeof val === 'string') return val;
+        if (typeof val === 'number') return String(val);
+        if (typeof val === 'boolean') return String(val);
+        if (Array.isArray(val)) return val.join(', ');
+        if (typeof val === 'object' && val !== null) {
+          return JSON.stringify(val, null, 2);
+        }
+        return String(val ?? '');
+      };
+
+      // Handle specific Chinese keys
+      const chineseKeyMap: Record<string, string> = {
+        '投入分析': '投入分析',
+        '产出分析': '产出分析',
+        '优化建议': '优化建议'
+      };
+
+      Object.entries(data.roiInsights).forEach(([key, value]) => {
+        const label = chineseKeyMap[key] || key;
+        insights.push(`${label}：${processValue(value)}`);
+      });
+      roiInsights = insights.join('\n\n');
+    } else {
+      roiInsights = String(data.roiInsights ?? '');
+    }
+
+    // Ensure sentimentScore has all required fields
+    const sentimentScore = {
+      positive: data.sentimentScore?.positive || 0,
+      neutral: data.sentimentScore?.neutral || 0,
+      negative: data.sentimentScore?.negative || 0
+    };
+
+    // Normalize knowledgePoints to array with validated formats
+    const knowledgePoints = Array.isArray(data.knowledgePoints)
+      ? data.knowledgePoints.map((item: any) => {
+          // If it's a string, keep it as is
+          if (typeof item === 'string') return item;
+          // If it's an object, validate it has required keys
+          if (typeof item === 'object' && item !== null) {
+            // Has point/value/source format
+            if ('point' in item) return item;
+            // Has title/content/value format
+            if ('title' in item) return item;
+            // Unknown object format, convert to string
+            return JSON.stringify(item);
+          }
+          // Fallback to string
+          return String(item ?? '');
+        })
+      : [];
+
+    // Normalize actionItems to array with validated formats
+    const actionItems = Array.isArray(data.actionItems)
+      ? data.actionItems.map((item: any) => {
+          // If it's a string, keep it as is
+          if (typeof item === 'string') return item;
+          // If it's an object, validate it has required keys
+          if (typeof item === 'object' && item !== null) {
+            // Has action field
+            if ('action' in item) return item;
+            // Has task field
+            if ('task' in item) return item;
+            // Unknown object format, convert to string
+            return JSON.stringify(item);
+          }
+          // Fallback to string
+          return String(item ?? '');
+        })
+      : [];
+
+    // Normalize hotTopics
+    const hotTopics = Array.isArray(data.hotTopics)
+      ? data.hotTopics.map((topic: any) => ({
+          topic: topic.topic || topic.name || topic.title || '',
+          description: topic.description || topic.desc || '',
+          heat: typeof topic.heat === 'number' ? topic.heat : 50,
+          businessValue: typeof topic.businessValue === 'number' ? topic.businessValue : 50,
+          trendPotential: typeof topic.trendPotential === 'number' ? topic.trendPotential : 50
+        }))
+      : [];
+
+    // Normalize keyInfluencers
+    const keyInfluencers = Array.isArray(data.keyInfluencers)
+      ? data.keyInfluencers.map((inf: any) => ({
+          name: inf.name || inf.username || '',
+          role: inf.role || inf.position || '',
+          activityScore: typeof inf.activityScore === 'number' ? inf.activityScore : 50,
+          knowledgeValue: typeof inf.knowledgeValue === 'number' ? inf.knowledgeValue : 50,
+          networkWorth: typeof inf.networkWorth === 'number' ? inf.networkWorth : 50,
+          contribution: inf.contribution || ''
+        }))
+      : [];
+
+    // Ensure required fields with defaults
+    return {
+      summary: data.summary || '',
+      hotTopics,
+      knowledgePoints,
+      sentiment: data.sentiment || '',
+      sentimentScore,
+      actionItems,
+      keyInfluencers,
+      groupDynamics: data.groupDynamics || '',
+      roiInsights,
+      // Add empty defaults for enhanced analysis fields
+      timeSeries: data.timeSeries || [],
+      networkAnalysis: data.networkAnalysis || {
+        nodes: [],
+        links: [],
+        communities: [],
+        centralUsers: []
+      },
+      behaviorPatterns: data.behaviorPatterns || [],
+      statistics: data.statistics || {
+        totalMessages: 0,
+        uniqueUsers: 0,
+        avgMessagesPerDay: 0,
+        peakActivityHours: [],
+        mostActiveDay: '',
+        avgResponseTime: 0
+      }
+    };
   }
 }

@@ -1,5 +1,5 @@
 
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import { ChatMessage } from '../types';
 
 interface FileUploadProps {
@@ -13,6 +13,14 @@ const FileUpload: React.FC<FileUploadProps> = ({ onDataLoaded, isLoading }) => {
 
   // Check if running in Electron
   const isElectron = typeof window !== 'undefined' && window.api !== undefined;
+
+  // 添加 API 检测日志
+  useEffect(() => {
+    console.log('[Renderer] 组件挂载')
+    console.log('[Renderer] window.api 存在?', typeof window.api !== 'undefined')
+    console.log('[Renderer] window.api.openFile 存在?', typeof window.api?.openFile === 'function')
+    console.log('[Renderer] process.platform:', (window as any).api?.platform)
+  }, [])
 
   // 支持的格式列表
   const SUPPORTED_FORMATS = [
@@ -191,17 +199,50 @@ const FileUpload: React.FC<FileUploadProps> = ({ onDataLoaded, isLoading }) => {
 
   // Handle Electron native file dialog
   const handleElectronOpenFile = async () => {
-    if (!window.api) return;
+    console.log('[Renderer] ====== 开始 Electron 文件打开流程 ======')
+
+    if (!window.api) {
+      console.error('[Renderer] ✗ window.api 不存在！')
+      console.error('[Renderer]   这意味着 preload 脚本可能没有正确加载')
+      setError('Electron API 不可用，请检查应用是否正确打包')
+      return
+    }
+
+    console.log('[Renderer] ✓ window.api 可用')
+    console.log('[Renderer] 正在调用 window.api.openFile()...')
 
     try {
-      const result = await window.api.openFile();
-      if (result) {
-        processFileContent(result.content, result.fileName);
+      const result = await window.api.openFile()
+
+      console.log('[Renderer] openFile 返回:', result)
+      console.log('[Renderer]   - result 是否为 null:', result === null)
+      console.log('[Renderer]   - result 类型:', typeof result)
+
+      if (!result) {
+        console.log('[Renderer] 用户取消或返回 null')
+        return
       }
+
+      console.log('[Renderer]   - fileName:', result.fileName)
+      console.log('[Renderer]   - content 长度:', result.content?.length || 0)
+      console.log('[Renderer]   - content 前100字符:', result.content?.substring(0, 100))
+
+      if (!result.content || result.content.trim().length === 0) {
+        console.error('[Renderer] ✗ 文件内容为空！')
+        setError(`文件内容为空\n文件: ${result.filePath}`)
+        return
+      }
+
+      console.log('[Renderer] ✓ 开始处理文件内容...')
+      processFileContent(result.content, result.fileName)
     } catch (err: any) {
-      console.error('Electron文件打开错误:', err);
-      setError(err.message || '文件打开失败');
+      console.error('[Renderer] ✗ Electron 文件打开异常:', err)
+      console.error('[Renderer]   - 错误消息:', err.message)
+      console.error('[Renderer]   - 错误堆栈:', err.stack)
+      setError(err.message || '文件打开失败')
     }
+
+    console.log('[Renderer] ====== Electron 文件打开流程结束 ======')
   };
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
