@@ -18,23 +18,52 @@ const App: React.FC = () => {
   const [showConfigModal, setShowConfigModal] = useState(false);
   const [config, setConfig] = useState<AIProviderConfig | null>(null);
 
-  // 从本地存储加载配置
+  // 从本地存储加载配置 (优先使用Electron API, 回退到LocalStorage)
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      try {
-        setConfig(JSON.parse(saved));
-      } catch (e) {
-        console.error('加载配置失败:', e);
+    const loadConfig = async () => {
+      // Try Electron API first
+      if (window.api) {
+        try {
+          const saved = await window.api.getConfig();
+          if (saved) {
+            setConfig(saved);
+            return;
+          }
+        } catch (e) {
+          console.error('从Electron加载配置失败:', e);
+        }
       }
-    }
+
+      // Fallback to localStorage
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          setConfig(JSON.parse(saved));
+        } catch (e) {
+          console.error('从LocalStorage加载配置失败:', e);
+        }
+      }
+    };
+
+    loadConfig();
   }, []);
 
   const isConfigured = !!config?.apiKey;
 
-  const handleConfigSave = (newConfig: AIProviderConfig) => {
+  const handleConfigSave = async (newConfig: AIProviderConfig) => {
     setConfig(newConfig);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(newConfig));
+
+    // Try Electron API first, fallback to localStorage
+    if (window.api) {
+      try {
+        await window.api.setConfig(newConfig);
+      } catch (e) {
+        console.error('保存到Electron失败, 使用LocalStorage:', e);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(newConfig));
+      }
+    } else {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(newConfig));
+    }
   };
 
   const handleDataLoaded = async (messages: ChatMessage[]) => {

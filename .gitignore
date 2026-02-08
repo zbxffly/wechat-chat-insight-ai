@@ -10,7 +10,13 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+out
+release
 *.local
+
+# Electron
+electron/resources/icon.*
+!electron/resources/icon.png
 
 # Editor directories and files
 .vscode/*

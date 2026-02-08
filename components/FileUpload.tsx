@@ -11,6 +11,9 @@ const FileUpload: React.FC<FileUploadProps> = ({ onDataLoaded, isLoading }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Check if running in Electron
+  const isElectron = typeof window !== 'undefined' && window.api !== undefined;
+
   // 支持的格式列表
   const SUPPORTED_FORMATS = [
     'json', 'jsonl', 'txt', 'log', 'csv', 'xml'
@@ -137,6 +140,70 @@ const FileUpload: React.FC<FileUploadProps> = ({ onDataLoaded, isLoading }) => {
     }
   };
 
+  // Process file content (shared by both web and Electron file inputs)
+  const processFileContent = (text: string, fileName: string) => {
+    try {
+      if (!text || text.trim().length === 0) {
+        throw new Error('文件内容为空');
+      }
+
+      // Parse file content
+      const rawData = parseFileContent(text, fileName);
+
+      // Get file extension
+      const ext = fileName.toLowerCase().split('.').pop();
+
+      // For JSON format, need to find message array
+      let extractedData = rawData;
+      if (ext === 'json') {
+        const extracted = findMessageArray(rawData);
+        if (!extracted) {
+          throw new Error('未在JSON中找到消息数组。请检查文件结构。');
+        }
+        extractedData = extracted;
+      }
+
+      // Normalize message data
+      const normalized = normalizeMessages(extractedData);
+
+      if (normalized.length === 0) {
+        setError('未识别到有效消息。请确保文件包含正确的消息格式。');
+        return;
+      }
+
+      // Statistics
+      const uniqueUsers = new Set(normalized.map(m => m.sender)).size;
+      const messageTypes = normalized.reduce((acc, m) => {
+        acc[m.messageType || 'text'] = (acc[m.messageType || 'text'] || 0) + 1;
+        return acc;
+      }, {} as Record<string, number>);
+
+      console.log(`解析成功: ${normalized.length} 条消息, ${uniqueUsers} 个用户`);
+      console.log('消息类型分布:', messageTypes);
+
+      setError(null);
+      onDataLoaded(normalized);
+    } catch (err: any) {
+      console.error('文件解析错误:', err);
+      setError(err.message || '文件解析失败，请检查格式是否正确。');
+    }
+  };
+
+  // Handle Electron native file dialog
+  const handleElectronOpenFile = async () => {
+    if (!window.api) return;
+
+    try {
+      const result = await window.api.openFile();
+      if (result) {
+        processFileContent(result.content, result.fileName);
+      }
+    } catch (err: any) {
+      console.error('Electron文件打开错误:', err);
+      setError(err.message || '文件打开失败');
+    }
+  };
+
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -156,52 +223,10 @@ const FileUpload: React.FC<FileUploadProps> = ({ onDataLoaded, isLoading }) => {
 
     setError(null);
     const reader = new FileReader();
-    
+
     reader.onload = async (e) => {
-      try {
-        const text = e.target?.result as string;
-        
-        if (!text || text.trim().length === 0) {
-          throw new Error('文件内容为空');
-        }
-
-        // 使用新的解析器
-        const rawData = parseFileContent(text, file.name);
-        
-        // 对于JSON格式，需要查找消息数组
-        let extractedData = rawData;
-        if (ext === 'json') {
-          const extracted = findMessageArray(rawData);
-          if (!extracted) {
-            throw new Error('未在JSON中找到消息数组。请检查文件结构。');
-          }
-          extractedData = extracted;
-        }
-
-        // 标准化消息数据
-        const normalized = normalizeMessages(extractedData);
-        
-        if (normalized.length === 0) {
-          setError('未识别到有效消息。请确保文件包含正确的消息格式。');
-          return;
-        }
-
-        // 统计信息
-        const uniqueUsers = new Set(normalized.map(m => m.sender)).size;
-        const messageTypes = normalized.reduce((acc, m) => {
-          acc[m.messageType || 'text'] = (acc[m.messageType || 'text'] || 0) + 1;
-          return acc;
-        }, {} as Record<string, number>);
-
-        console.log(`解析成功: ${normalized.length} 条消息, ${uniqueUsers} 个用户`);
-        console.log('消息类型分布:', messageTypes);
-        
-        onDataLoaded(normalized);
-        
-      } catch (err: any) {
-        console.error('文件解析错误:', err);
-        setError(err.message || '文件解析失败，请检查格式是否正确。');
-      }
+      const text = e.target?.result as string;
+      processFileContent(text, file.name);
     };
 
     reader.onerror = () => {
@@ -225,13 +250,23 @@ const FileUpload: React.FC<FileUploadProps> = ({ onDataLoaded, isLoading }) => {
         系统将自动识别发送人、内容、时间及消息类型。
       </p>
       
-      <button
-        onClick={() => fileInputRef.current?.click()}
-        disabled={isLoading}
-        className={`px-10 py-3.5 bg-green-600 text-white font-bold rounded-2xl shadow-lg shadow-green-100 hover:bg-green-700 active:scale-95 transition-all ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
-      >
-        {isLoading ? '解析中...' : '选择文件'}
-      </button>
+      {isElectron ? (
+        <button
+          onClick={handleElectronOpenFile}
+          disabled={isLoading}
+          className={`px-10 py-3.5 bg-green-600 text-white font-bold rounded-2xl shadow-lg shadow-green-100 hover:bg-green-700 active:scale-95 transition-all ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
+        >
+          {isLoading ? '解析中...' : '打开文件'}
+        </button>
+      ) : (
+        <button
+          onClick={() => fileInputRef.current?.click()}
+          disabled={isLoading}
+          className={`px-10 py-3.5 bg-green-600 text-white font-bold rounded-2xl shadow-lg shadow-green-100 hover:bg-green-700 active:scale-95 transition-all ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
+        >
+          {isLoading ? '解析中...' : '选择文件'}
+        </button>
+      )}
       
       <input
         type="file"
