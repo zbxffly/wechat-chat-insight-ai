@@ -238,7 +238,15 @@ export class SummaryService {
    * 批量生成 Chunk 摘要
    */
   generateChunkSummaries(
-    chunks: Parameters<typeof this.generateChunkSummary>[0][],
+    chunks: Array<{
+      id: string;
+      chunkText: string;
+      participants: string[];
+      startTime?: number;
+      endTime?: number;
+      stats: { messageCount: number; charCount: number };
+      contentHash: string;
+    }>,
     messages?: { sender: string; content: string; time?: string }[]
   ): ChunkSummary[] {
     const summaries: ChunkSummary[] = [];

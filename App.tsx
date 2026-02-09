@@ -7,6 +7,7 @@ import AnalysisDashboard from './components/AnalysisDashboard';
 import ChatInterface from './components/ChatInterface';
 import AIConfigModal from './components/AIConfigModal';
 import ROIAnalyzer from './components/ROIAnalyzer';
+import PlaygroundContainer from './components/Playground/PlaygroundContainer';
 
 const STORAGE_KEY = 'ai_config';
 
@@ -14,7 +15,7 @@ const App: React.FC = () => {
   const [chatData, setChatData] = useState<ChatMessage[] | null>(null);
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'roi' | 'chat'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'roi' | 'chat' | 'playground'>('dashboard');
   const [showConfigModal, setShowConfigModal] = useState(false);
   const [config, setConfig] = useState<AIProviderConfig | null>(null);
 
@@ -224,6 +225,14 @@ const App: React.FC = () => {
               >
                 智能问答
               </button>
+              <button
+                onClick={() => setActiveTab('playground')}
+                className={`px-6 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+                  activeTab === 'playground' ? 'bg-white text-purple-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                🧪 Playground
+              </button>
             </div>
 
             {isLoading && !analysis ? (
@@ -242,6 +251,9 @@ const App: React.FC = () => {
                 )}
                 {activeTab === 'chat' && (
                   <ChatInterface chatData={chatData} config={config} />
+                )}
+                {activeTab === 'playground' && (
+                  <PlaygroundContainer chatData={chatData} analysis={analysis} config={config} />
                 )}
               </div>
             )}

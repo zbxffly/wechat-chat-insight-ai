@@ -152,6 +152,7 @@ export class RAGService {
         participants: c.participants,
         startTime: c.startTime,
         stats: c.stats,
+        contentHash: c.contentHash,
       }))
     );
 
@@ -399,13 +400,6 @@ export class RAGService {
       const dayChunkSummaries = summariesByDay.get(date) || [];
       const summary = this.summaryService.generateDaySummary(
         date,
-        dayChunks.map(c => ({
-          id: c.id,
-          chunkText: c.chunkText,
-          participants: c.participants,
-          startTime: c.startTime,
-          stats: c.stats,
-        })),
         dayChunkSummaries
       );
 

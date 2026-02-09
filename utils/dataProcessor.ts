@@ -1,4 +1,4 @@
-import { ChatMessage, TimeSeriesData, RelationshipNetwork, BehaviorPattern } from '../types';
+import { ChatMessage, TimeSeriesData, NetworkAnalysis, BehaviorPattern } from '../types';
 
 /**
  * 数据预处理工具函数
@@ -21,25 +21,19 @@ export const normalizeMessages = (rawData: any[]): ChatMessage[] => {
     // 微信导出格式
     if (item.CreateTime && item.MsgType && item.Content) {
       message = {
-        id: item.MsgId || `msg_${index}`,
         timestamp: item.CreateTime * 1000, // 微信时间戳是秒级
         sender: item.IsSend ? '我' : item.NickName || '未知用户',
         content: item.Content,
-        type: getMessageType(item.MsgType),
-        isSelf: item.IsSend === 1,
-        avatar: item.HeadImgUrl || ''
+        messageType: getMessageType(item.MsgType),
       };
     }
     // JSONL格式（每行一个JSON对象）
     else if (typeof item === 'object' && item.timestamp && item.sender) {
       message = {
-        id: item.id || `msg_${index}`,
         timestamp: new Date(item.timestamp).getTime(),
         sender: item.sender,
         content: item.content || item.text || '',
-        type: item.type || 'text',
-        isSelf: item.isSelf || false,
-        avatar: item.avatar || ''
+        messageType: item.messageType || item.type || 'text',
       };
     }
     // 简单文本格式
@@ -47,26 +41,21 @@ export const normalizeMessages = (rawData: any[]): ChatMessage[] => {
       const parts = item.split(':');
       if (parts.length >= 2) {
         message = {
-          id: `msg_${index}`,
           timestamp: Date.now() - (rawData.length - index) * 60000, // 模拟时间戳
           sender: parts[0].trim(),
           content: parts.slice(1).join(':').trim(),
-          type: 'text',
-          isSelf: false,
-          avatar: ''
+          messageType: 'text',
         };
       }
     }
 
     // 确保必填字段
     return {
-      id: message.id || `msg_${index}`,
       timestamp: message.timestamp || Date.now(),
       sender: message.sender || '未知用户',
       content: message.content || '',
-      type: message.type || 'text',
-      isSelf: message.isSelf || false,
-      avatar: message.avatar || ''
+      messageType: message.messageType || 'text',
+      time: message.time || new Date(message.timestamp || Date.now()).toISOString(),
     } as ChatMessage;
   }).filter(msg => msg.content && msg.content.trim().length > 0); // 过滤空消息
 };
@@ -74,15 +63,15 @@ export const normalizeMessages = (rawData: any[]): ChatMessage[] => {
 /**
  * 根据微信消息类型获取标准消息类型
  */
-const getMessageType = (wechatType: number): string => {
-  const typeMap: { [key: number]: string } = {
+const getMessageType = (wechatType: number): 'text' | 'image' | 'file' | 'link' | 'voice' => {
+  const typeMap: { [key: number]: 'text' | 'image' | 'file' | 'link' | 'voice' } = {
     1: 'text',      // 文本
     3: 'image',     // 图片
     34: 'voice',    // 语音
-    43: 'video',    // 视频
-    47: 'emoji',    // 表情
+    43: 'file',     // 视频 -> 映射为 file
+    47: 'image',    // 表情 -> 映射为 image
     49: 'link',     // 链接
-    10000: 'system' // 系统消息
+    10000: 'text'   // 系统消息 -> 映射为 text
   };
   return typeMap[wechatType] || 'text';
 };
@@ -157,7 +146,7 @@ export const generateTimeSeriesData = (messages: ChatMessage[], interval: 'hour'
  * 构建关系网络数据
  * 分析用户之间的互动关系
  */
-export const buildRelationshipNetwork = (messages: ChatMessage[]): RelationshipNetwork => {
+export const buildRelationshipNetwork = (messages: ChatMessage[]): NetworkAnalysis => {
   const users = new Set<string>();
   const interactions = new Map<string, Map<string, number>>();
 
@@ -187,30 +176,43 @@ export const buildRelationshipNetwork = (messages: ChatMessage[]): RelationshipN
   }
 
   // 转换为节点和边
-  const nodes = Array.from(users).map(user => ({
-    id: user,
-    name: user,
-    value: messages.filter(msg => msg.sender === user).length,
-    group: Math.floor(Math.random() * 5) // 随机分组用于可视化
-  }));
+  const nodes = Array.from(users).map(user => {
+    const messageCount = messages.filter(msg => msg.sender === user).length;
+    return {
+      id: user,
+      name: user,
+      type: 'user' as const,
+      activity: messageCount,
+      influence: messageCount / messages.length,
+    };
+  });
 
-  const edges: any[] = [];
+  const links: any[] = [];
   interactions.forEach((targets, source) => {
     targets.forEach((weight, target) => {
       if (weight > 0) {
-        edges.push({
+        links.push({
           source,
           target,
-          value: weight
+          weight,
+          type: 'reply' as const,
         });
       }
     });
   });
 
+  // 简单的社区检测
+  const sortedUsers = Array.from(users).sort((a, b) => {
+    const aCount = messages.filter(msg => msg.sender === a).length;
+    const bCount = messages.filter(msg => msg.sender === b).length;
+    return bCount - aCount;
+  });
+
   return {
     nodes,
-    edges,
-    totalInteractions: edges.reduce((sum, edge) => sum + edge.value, 0)
+    links,
+    communities: sortedUsers.slice(0, 3),
+    centralUsers: sortedUsers.slice(0, 5),
   };
 };
 
@@ -229,8 +231,9 @@ export const detectBehaviorPatterns = (messages: ChatMessage[]): BehaviorPattern
 
   const peakHour = hourStats.indexOf(Math.max(...hourStats));
   patterns.push({
-    type: 'active_time',
+    type: 'active_hours',
     description: `最活跃时段：${peakHour}:00-${peakHour + 1}:00`,
+    data: { peakHour, hourStats },
     confidence: 0.8
   });
 
@@ -243,8 +246,9 @@ export const detectBehaviorPatterns = (messages: ChatMessage[]): BehaviorPattern
   const topUser = Object.entries(userStats).sort((a, b) => b[1] - a[1])[0];
   if (topUser) {
     patterns.push({
-      type: 'active_user',
+      type: 'interaction_style',
       description: `最活跃用户：${topUser[0]}（${topUser[1]}条消息）`,
+      data: { topUser: topUser[0], messageCount: topUser[1] },
       confidence: 0.9
     });
   }
@@ -253,8 +257,9 @@ export const detectBehaviorPatterns = (messages: ChatMessage[]): BehaviorPattern
   const avgResponseTime = calculateAvgResponseTime(messages);
   if (avgResponseTime > 0) {
     patterns.push({
-      type: 'response_pattern',
+      type: 'response_time',
       description: `平均响应时间：${Math.round(avgResponseTime / 1000)}秒`,
+      data: { avgResponseTime },
       confidence: 0.7
     });
   }
