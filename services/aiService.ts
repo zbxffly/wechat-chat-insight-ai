@@ -90,32 +90,46 @@ export class AIService {
 请以 JSON 格式输出ROI导向的分析报告，所有文本内容必须使用中文。
 
 **核心分析维度**：
-1. summary (价值摘要): 从ROI角度概括群聊的核心价值和主要收益点
+1. summary (价值摘要): 从ROI角度概括群聊的核心价值和主要收益点，并简述参与所需的主要投入（如时间成本、认知门槛、信息筛选成本）
+
 2. hotTopics (热点话题): 识别具有商业价值或趋势预判意义的热门话题，包含：
-   - topic: 话题名称
-   - description: 价值描述
-   - heat: 热度值(0-100)
-   - businessValue: 商业价值评分(0-100)
-   - trendPotential: 趋势潜力评分(0-100)
-3. knowledgePoints (硬核知识): 提取可直接应用的技术干货、实用经验、解决方案，按价值排序
-4. actionItems (高价值行动): 识别能产生实际ROI的任务、机会或跟进事项
+   - topic: 话题关键词或短语
+   - description: 话题内容与核心争议点
+   - heat: 基于讨论条数、参与人数、时长计算的热度值(0-100)
+   - businessValue: 直接变现、降低成本或开拓市场的潜在价值评分(0-100)
+   - trendPotential: 该话题代表未来行业趋势的可能性评分(0-100)
+   - credibility: 该话题下主流观点的可信度或共识度（高/中/低/争议）
+
+3. knowledgePoints (硬核知识): 提取可直接应用或需进一步验证的技术干货、实用经验、解决方案，按预估价值降序排列。每个知识点包含：
+   - point: 知识点的简洁陈述
+   - category: 分类（技术方案/商业洞察/工具推荐/踩坑总结/资源渠道）
+   - sourceContext: 来源简述（如涉及成员或讨论背景）
+   - actionability: 可立即落地应用的难易度（高/中/低）
+
+4. actionItems (高价值行动): 识别能产生实际ROI的具体任务、机会或跟进事项，按优先级排序
+
 5. keyInfluencers (关键人物): 识别知识贡献度高、影响力大的成员：
-   - name: 姓名
-   - role: 专业定位
-   - activityScore: 活跃度(0-100)
-   - knowledgeValue: 知识价值贡献(0-100)
-   - networkWorth: 人脉价值(0-100)
+   - name: 群内昵称或标识
+   - role: 根据发言推断的专业定位或角色
+   - activityScore: 基于发言频率、回应他人问题的及时性判断的互动活跃度(0-100)
+   - knowledgeValue: 所提供信息的稀缺性、深度及实用价值评分(0-100)
+   - networkWorth: 基于其发言中透露的可调动资源、引荐能力、所在公司/职位判断的连接价值(0-100)
+   - suggestedEngagement: 建议的互动方式（如深入请教、关注其动态、寻求合作）
+
 6. sentiment (情绪指数): 群体情绪对知识分享和合作的影响
+
 7. sentimentScore (情绪量化): positive, neutral, negative百分比
-8. groupDynamics (协作效率): 群组在知识共享和问题解决方面的效率评估
-9. roiInsights (ROI洞察): 参与此群聊的投入产出分析和优化建议
+
+8. groupDynamics (协作效率): 评估群组在知识共享和问题解决方面的整体效率与氛围
+
+9. roiInsights (ROI洞察): 综合投入（时间、精力、认知成本）与产出（知识、机会、人脉）的量化分析与优化建议。包含：投入分析、产出分析、优化建议、持续参与价值预测
 
 **重点关注**：
 - 技术解决方案和最佳实践
 - 行业趋势和商业机会
-- 工具推荐和资源分享
-- 专业经验和踩坑总结
-- 合作机会和人脉价值
+- 高可信度的工具推荐和资源分享
+- 经过验证的专业经验和踩坑总结
+- 明确的合作意向与人脉连接价值
 
 待分析内容：
 ${chatContext}`;
@@ -142,12 +156,25 @@ ${chatContext}`;
                   description: { type: Type.STRING },
                   heat: { type: Type.NUMBER },
                   businessValue: { type: Type.NUMBER },
-                  trendPotential: { type: Type.NUMBER }
+                  trendPotential: { type: Type.NUMBER },
+                  credibility: { type: Type.STRING }
                 },
                 required: ["topic", "description", "heat", "businessValue", "trendPotential"]
               }
             },
-            knowledgePoints: { type: Type.ARRAY, items: { type: Type.STRING } },
+            knowledgePoints: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  point: { type: Type.STRING },
+                  category: { type: Type.STRING },
+                  sourceContext: { type: Type.STRING },
+                  actionability: { type: Type.STRING }
+                },
+                required: ["point"]
+              }
+            },
             actionItems: { type: Type.ARRAY, items: { type: Type.STRING } },
             keyInfluencers: {
               type: Type.ARRAY,
@@ -158,7 +185,8 @@ ${chatContext}`;
                   role: { type: Type.STRING },
                   activityScore: { type: Type.NUMBER },
                   knowledgeValue: { type: Type.NUMBER },
-                  networkWorth: { type: Type.NUMBER }
+                  networkWorth: { type: Type.NUMBER },
+                  suggestedEngagement: { type: Type.STRING }
                 },
                 required: ["name", "role", "activityScore", "knowledgeValue", "networkWorth"]
               }
@@ -430,6 +458,25 @@ ${chatContext}`;
   }
 
   private normalizeAnalysisResult(data: any): AnalysisResult {
+    // Handle summary that might be returned as an object
+    let summary = '';
+    if (typeof data.summary === 'string') {
+      summary = data.summary;
+    } else if (typeof data.summary === 'object' && data.summary !== null) {
+      // Extract content from summary object
+      const summaryParts = [];
+      if (data.summary.coreValue) summaryParts.push(`核心价值：${data.summary.coreValue}`);
+      if (data.summary.mainYield) summaryParts.push(`主要收益：${data.summary.mainYield}`);
+      if (data.summary.mainCost) summaryParts.push(`主要投入：${data.summary.mainCost}`);
+      // Handle any other keys
+      Object.entries(data.summary).forEach(([key, value]) => {
+        if (!['coreValue', 'mainYield', 'mainCost'].includes(key)) {
+          summaryParts.push(`${key}：${value}`);
+        }
+      });
+      summary = summaryParts.join('\n') || JSON.stringify(data.summary, null, 2);
+    }
+
     // Handle ROI insights that might be returned as an object with Chinese keys
     let roiInsights = '';
     if (typeof data.roiInsights === 'string') {
@@ -470,6 +517,22 @@ ${chatContext}`;
       neutral: data.sentimentScore?.neutral || 0,
       negative: data.sentimentScore?.negative || 0
     };
+
+    // Handle sentiment that might be returned as an object
+    let sentiment = '';
+    if (typeof data.sentiment === 'string') {
+      sentiment = data.sentiment;
+    } else if (typeof data.sentiment === 'object' && data.sentiment !== null) {
+      sentiment = data.sentiment.index || data.sentiment.analysis || JSON.stringify(data.sentiment, null, 2);
+    }
+
+    // Handle groupDynamics that might be returned as an object
+    let groupDynamics = '';
+    if (typeof data.groupDynamics === 'string') {
+      groupDynamics = data.groupDynamics;
+    } else if (typeof data.groupDynamics === 'object' && data.groupDynamics !== null) {
+      groupDynamics = data.groupDynamics.efficiency || data.groupDynamics.atmosphere || JSON.stringify(data.groupDynamics, null, 2);
+    }
 
     // Normalize knowledgePoints to array with validated formats
     const knowledgePoints = Array.isArray(data.knowledgePoints)
@@ -516,7 +579,8 @@ ${chatContext}`;
           description: topic.description || topic.desc || '',
           heat: typeof topic.heat === 'number' ? topic.heat : 50,
           businessValue: typeof topic.businessValue === 'number' ? topic.businessValue : 50,
-          trendPotential: typeof topic.trendPotential === 'number' ? topic.trendPotential : 50
+          trendPotential: typeof topic.trendPotential === 'number' ? topic.trendPotential : 50,
+          credibility: topic.credibility || ''
         }))
       : [];
 
@@ -528,20 +592,21 @@ ${chatContext}`;
           activityScore: typeof inf.activityScore === 'number' ? inf.activityScore : 50,
           knowledgeValue: typeof inf.knowledgeValue === 'number' ? inf.knowledgeValue : 50,
           networkWorth: typeof inf.networkWorth === 'number' ? inf.networkWorth : 50,
-          contribution: inf.contribution || ''
+          contribution: inf.contribution || '',
+          suggestedEngagement: inf.suggestedEngagement || ''
         }))
       : [];
 
     // Ensure required fields with defaults
     return {
-      summary: data.summary || '',
+      summary: summary || data.summary || '',
       hotTopics,
       knowledgePoints,
-      sentiment: data.sentiment || '',
+      sentiment: sentiment || data.sentiment || '',
       sentimentScore,
       actionItems,
       keyInfluencers,
-      groupDynamics: data.groupDynamics || '',
+      groupDynamics: groupDynamics || data.groupDynamics || '',
       roiInsights,
       // Add empty defaults for enhanced analysis fields
       timeSeries: data.timeSeries || [],
